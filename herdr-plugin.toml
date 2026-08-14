@@ -56,6 +56,19 @@ placement = "split"
 on = "workspace.created"
 command = ["node", "bin/on-event.js"]
 
+# session.created fires when the server creates/restores its session at boot —
+# the earliest signal available on a headless restart, where shape restore
+# itself is silent (no pane.created events) and auto-restore would otherwise
+# wait for the first user interaction.
+[[events]]
+on = "session.created"
+command = ["node", "bin/on-event.js"]
+
+# Tab creation grows the shape like a pane split; snapshot it too.
+[[events]]
+on = "tab.created"
+command = ["node", "bin/on-event.js"]
+
 [[events]]
 on = "workspace.closed"
 command = ["node", "bin/on-event.js"]

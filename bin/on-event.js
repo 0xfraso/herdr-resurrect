@@ -12,7 +12,7 @@ const settings = require('../lib/settings').load();
 const boot = require('../lib/boot');
 const { save } = require('../lib/snapshot');
 const { loadModel, restore } = require('../lib/restore');
-const { LAST } = require('../lib/paths');
+const { LAST, SNAP_DIR } = require('../lib/paths');
 
 const DEBOUNCE_MS = Number(process.env.HERDR_RESURRECT_DEBOUNCE || 20000);
 
@@ -30,6 +30,36 @@ function autosaveDebounced() {
   try { save(); } catch (e) { console.error('herdr-resurrect autosave failed:', e.message); }
 }
 
+// last.json reflects the CURRENT session, so a deliberate teardown before a
+// restart (closing workspaces one by one) degrades it snapshot by snapshot until
+// it holds nothing worth restoring. The versioned snapshots keep the history, so
+// at boot pick the richest recent one when last.json has collapsed.
+// ponytail: 24h window + max score; a deliberate "start fresh" still resurrects
+// if you tore down <24h ago — use the restore action with --file, or disable
+// autoRestore, when that's not what you want.
+function scoreOf(model) {
+  if (!model || !Array.isArray(model.workspaces)) return -1;
+  let agents = 0;
+  for (const ws of model.workspaces) for (const t of ws.tabs || []) for (const p of t.panes || []) if (p.agent) agents++;
+  return model.workspaces.length + agents;
+}
+function loadBestModel(fallback) {
+  let best = fallback, bestScore = scoreOf(fallback);
+  let files = [];
+  try { files = require('fs').readdirSync(SNAP_DIR).filter((f) => f.endsWith('.json')); } catch { return fallback; }
+  const dayMs = 24 * 60 * 60 * 1000;
+  for (const f of files) {
+    const p = require('path').join(SNAP_DIR, f);
+    try {
+      if (Date.now() - require('fs').statSync(p).mtimeMs > dayMs) continue;
+      const m = loadModel(p);
+      const s = scoreOf(m);
+      if (s > bestScore) { best = m; bestScore = s; }
+    } catch { /* unreadable snapshot */ }
+  }
+  return best;
+}
+
 async function main() {
   if (!settings.autoRestore) return autosaveDebounced();
 
@@ -44,7 +74,7 @@ async function main() {
 
   // We own this boot's restore. Capture the pre-crash snapshot before autosave can touch it.
   let model = null;
-  try { model = loadModel(); } catch { /* nothing saved yet */ }
+  try { model = loadBestModel(loadModel()); } catch { /* nothing saved yet */ }
 
   if (model) {
     await new Promise((r) => setTimeout(r, settings.autoRestoreSettleMs)); // let herdr finish recreating panes
@@ -56,7 +86,11 @@ async function main() {
     }
   }
   boot.markDone(token);
-  try { save(); } catch { /* refresh snapshot now that it's safe */ }
+  // No save here: herdr detects relaunched agents only after a few seconds, so an
+  // immediate save captures bare shells (0 agents) and its fresh mtime makes the
+  // debounce swallow the follow-up agent_detected saves — last.json stays degraded.
+  // The pre-crash last.json is already the correct content; the next constructive
+  // event (agent_detected et al.) snapshots the rehydrated state with agents.
 }
 
 main();
