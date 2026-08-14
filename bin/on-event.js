@@ -16,7 +16,16 @@ const { LAST } = require('../lib/paths');
 
 const DEBOUNCE_MS = Number(process.env.HERDR_RESURRECT_DEBOUNCE || 20000);
 
+// Destructive events fire in bursts while the server tears down panes on stop/crash;
+// snapshotting then captures the dying state and clobbers the good pre-crash
+// snapshot that auto-restore needs. herdr passes the event kind in
+// HERDR_PLUGIN_EVENT, so autosave only runs on constructive events. The snapshot
+// may lag a deliberate pane close until the next constructive event — harmless,
+// since restore is idempotent and only fills idle panes.
+const DESTRUCTIVE_EVENTS = new Set(['pane.exited', 'pane.closed', 'workspace.closed']);
+
 function autosaveDebounced() {
+  if (DESTRUCTIVE_EVENTS.has(process.env.HERDR_PLUGIN_EVENT)) return;
   try { if (Date.now() - fs.statSync(LAST).mtimeMs < DEBOUNCE_MS) return; } catch { /* no last.json yet */ }
   try { save(); } catch (e) { console.error('herdr-resurrect autosave failed:', e.message); }
 }
