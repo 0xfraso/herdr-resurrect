@@ -132,10 +132,12 @@ never surprises you (tmux-continuum's auto-restore is opt-in too). A first-class
 
 When relaunching an agent pane, the plugin uses the agent CLI's own resume/continue
 flags where known — e.g. `claude --resume <id>` when herdr captured a native session
-ref, else `claude --continue`; `codex resume`. Unknown agents relaunch fresh (and
-herdr's own `resume_agents_on_restore` may still rejoin the session). Agents are
-relaunched by short name (`claude`) so they run in both PowerShell and POSIX shells.
-Override per agent via `agentResumeCommands` in `settings.json`.
+ref, else `claude --continue`; `codex resume`; `pi --session <id>` (pi's `--resume`
+is an interactive picker, so the deterministic `--session` flag is used). Unknown
+agents relaunch fresh (and herdr's own `resume_agents_on_restore` may still rejoin
+the session). Agents are relaunched by short name (`claude`) so they run in both
+PowerShell and POSIX shells. Override per agent via `agentResumeCommands` in
+`settings.json`.
 
 ## How restore decides (modes)
 
@@ -193,8 +195,9 @@ Snapshots live under `$HERDR_PLUGIN_STATE_DIR/snapshots/`, with the newest also 
   `agent_session` ref when herdr reported one, else the session id is recovered
   from the **agent CLI's own session store** keyed by the pane's cwd (claude:
   `~/.claude/projects/`, codex: `~/.codex/sessions/`, copilot:
-  `~/.copilot/session-state/`, cursor: `~/.cursor/chats/`). Resume/continue flags
-  are known for claude, codex, gemini, copilot, cursor; unknown agents relaunch
+  `~/.copilot/session-state/`, cursor: `~/.cursor/chats/`, pi:
+  `$PI_CODING_AGENT_SESSION_DIR` or `~/.pi/agent/sessions/`). Resume/continue flags
+  are known for claude, codex, gemini, copilot, cursor, pi; unknown agents relaunch
   fresh (herdr's own `resume_agents_on_restore` may still rejoin the conversation).
 - **Layout geometry** is reconstructed from saved rects via sequential splits; simple
   rows/columns come back faithfully, deeply nested grids are approximated.
