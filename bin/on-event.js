@@ -61,6 +61,11 @@ function loadBestModel(fallback) {
 }
 
 async function main() {
+  // Timer ticks (install-boot-trigger.sh) fire with the server down too;
+  // everything below needs a live server, so no-op cheaply.
+  const sp = boot.socketPath();
+  if (sp && !fs.existsSync(sp)) return;
+
   if (!settings.autoRestore) return autosaveDebounced();
 
   const token = boot.token();
@@ -82,7 +87,11 @@ async function main() {
       const res = restore(model, { mode: 'rehydrate', log: (l) => console.log('[auto-restore] ' + l) });
       console.log(`herdr-resurrect: auto-restore ran ${res.actions.length} action(s) on boot`);
     } catch (e) {
-      console.error('herdr-resurrect auto-restore failed:', e.message);
+      // Release the claim instead of marking done: marking done would stand down
+      // every later event while the restore never happened.
+      boot.release(token);
+      console.error('herdr-resurrect auto-restore failed (will retry on next event):', e.message);
+      return;
     }
   }
   boot.markDone(token);

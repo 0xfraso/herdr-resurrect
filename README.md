@@ -124,7 +124,16 @@ own.
 How it works: herdr has no "server ready" plugin event yet, so the plugin detects a
 fresh boot from herdr's socket file (rewritten on every start) and lets the **first**
 event handler claim that boot, rehydrate once, and stand the others down — reading the
-good pre-crash snapshot *before* autosave can overwrite it. It's off by default so it
+good pre-crash snapshot *before* autosave can overwrite it (falling back to the richest
+snapshot of the last 24h if `last.json` was degraded by a deliberate teardown).
+
+**Headless boots are completely event-silent** (native shape restore emits no plugin
+events), so on Linux you can install a systemd user timer that ticks `on-event.js`
+every 10s — it no-ops while the server is down or the boot is already handled:
+
+```sh
+bash bin/install-boot-trigger.sh     # installs + enables herdr-resurrect.timer
+``` It's off by default so it
 never surprises you (tmux-continuum's auto-restore is opt-in too). A first-class
 `server.ready` event would be cleaner — see **Upstream** below.
 
