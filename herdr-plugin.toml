@@ -100,3 +100,14 @@ command = ["node", "bin/on-event.js"]
 [[events]]
 on = "pane.agent_detected"
 command = ["node", "bin/on-event.js"]
+
+# Empirically, a server boot + TUI attach are completely event-silent (verified
+# across 25 candidate kinds): native shape restore, attach, focus-via-CLI, output
+# and scrolling all fire nothing. The first REAL interaction that fires an event
+# is a workspace/tab switch — pane.focused fires for all of them. Hooking it lets
+# auto-restore run on the user's first natural navigation after a restart, before
+# they resort to structural actions (split/close). Headless servers with no
+# navigation at all can use bin/install-boot-trigger.sh (systemd user timer).
+[[events]]
+on = "pane.focused"
+command = ["node", "bin/on-event.js"]
