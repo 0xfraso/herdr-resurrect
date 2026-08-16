@@ -200,9 +200,14 @@ Snapshots live under `$HERDR_PLUGIN_STATE_DIR/snapshots/`, with the newest also 
   program's own cwd isn't knowable this way (the pane's cwd is used), and the
   cmdline is the OS-recorded one (a leading quoted absolute path is rewritten to
   the program's short name at restore time so PowerShell executes it).
-- **Agent conversation resume** is best-effort but has two layers: the native
-  `agent_session` ref when herdr reported one, else the session id is recovered
-  from the **agent CLI's own session store** keyed by the pane's cwd (claude:
+- **Agent conversation resume** is best-effort but has three layers: the native
+  `agent_session` ref when herdr reported one; the resume id visible in the
+  running CLI's argv; a **pane->session ledger** the plugin maintains itself
+  (assignments made at snapshot/restore time stick across restarts — essential
+  for pi, which rewrites its process title so a running `pi --session <id>` is
+  invisible to argv inspection, and for several panes sharing one cwd, where
+  store lookups can only guess); else the session id is recovered from the
+  **agent CLI's own session store** keyed by the pane's cwd (claude:
   `~/.claude/projects/`, codex: `~/.codex/sessions/`, copilot:
   `~/.copilot/session-state/`, cursor: `~/.cursor/chats/`, pi:
   `$PI_CODING_AGENT_SESSION_DIR` or `~/.pi/agent/sessions/`). Resume/continue flags

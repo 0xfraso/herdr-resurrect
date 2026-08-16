@@ -48,13 +48,15 @@ function loadBestModel(fallback) {
   let files = [];
   try { files = require('fs').readdirSync(SNAP_DIR).filter((f) => f.endsWith('.json')); } catch { return fallback; }
   const dayMs = 24 * 60 * 60 * 1000;
+  let bestAt = 0; // mtime tiebreak: equal score -> newer snapshot wins
   for (const f of files) {
     const p = require('path').join(SNAP_DIR, f);
     try {
-      if (Date.now() - require('fs').statSync(p).mtimeMs > dayMs) continue;
+      const at = require('fs').statSync(p).mtimeMs;
+      if (Date.now() - at > dayMs) continue;
       const m = loadModel(p);
       const s = scoreOf(m);
-      if (s > bestScore) { best = m; bestScore = s; }
+      if (s > bestScore || (s === bestScore && at > bestAt)) { best = m; bestScore = s; bestAt = at; }
     } catch { /* unreadable snapshot */ }
   }
   return best;
